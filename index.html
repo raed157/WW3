@@ -1,0 +1,1630 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>حرب الدول: أوروبا | War of Nations Europe</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Cairo for modern Arabic tactical look -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+    
+    <style>
+        /* Tactical Dark Theme Custom Styles */
+        :root {
+            --bg-deep: #060b14;
+            --bg-panel: rgba(15, 23, 42, 0.88);
+            --border-glow: rgba(56, 189, 248, 0.35);
+        }
+
+        body {
+            font-family: 'Cairo', sans-serif;
+            background-color: var(--bg-deep);
+            background-image: 
+                radial-gradient(circle at 50% 0%, rgba(14, 165, 233, 0.12) 0%, transparent 50%),
+                linear-gradient(rgba(30, 41, 59, 0.25) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(30, 41, 59, 0.25) 1px, transparent 1px);
+            background-size: 100% 100%, 40px 40px, 40px 40px;
+            color: #e2e8f0;
+            overflow-x: hidden;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* Tactical Glassmorphism */
+        .tactical-panel {
+            background: var(--bg-panel);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(71, 85, 105, 0.6);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+        }
+
+        /* European Map Sea & Country Styles */
+        .map-viewport {
+            background: radial-gradient(circle at 48% 55%, #0c2340 0%, #071629 55%, #040d1a 100%);
+            cursor: grab;
+            touch-action: none;
+        }
+        .map-viewport:active {
+            cursor: grabbing;
+        }
+
+        .sea-label {
+            fill: rgba(125, 211, 252, 0.28);
+            font-weight: 800;
+            letter-spacing: 2px;
+            pointer-events: none;
+            user-select: none;
+        }
+
+        .grid-line {
+            stroke: rgba(56, 189, 248, 0.11);
+            stroke-width: 1;
+            stroke-dasharray: 5 7;
+            pointer-events: none;
+        }
+
+        .country-group {
+            cursor: pointer;
+            transition: filter 0.18s ease;
+        }
+        .country-poly {
+            stroke: rgba(15, 23, 42, 0.85);
+            stroke-width: 1.5px;
+            stroke-linejoin: round;
+            transition: fill 0.25s ease, stroke 0.2s ease, stroke-width 0.2s ease, filter 0.2s ease;
+        }
+        .country-group:hover .country-poly {
+            filter: brightness(1.22) drop-shadow(0 0 8px rgba(255, 255, 255, 0.28));
+            stroke: rgba(255, 255, 255, 0.7);
+            stroke-width: 2px;
+        }
+        .country-group.selected .country-poly {
+            stroke: #ffffff !important;
+            stroke-width: 3px !important;
+            filter: drop-shadow(0 0 14px rgba(255, 255, 255, 0.85)) brightness(1.28);
+        }
+        .country-group.valid-target .country-poly {
+            stroke: #fbbf24 !important;
+            stroke-width: 2.8px !important;
+            stroke-dasharray: 6 3;
+            animation: targetPulse 1.15s infinite ease-in-out;
+        }
+        .country-group.valid-fortify .country-poly {
+            stroke: #38bdf8 !important;
+            stroke-width: 2.8px !important;
+            stroke-dasharray: 6 3;
+            animation: fortifyPulse 1.15s infinite ease-in-out;
+        }
+
+        .city-label {
+            paint-order: stroke;
+            stroke: rgba(2, 6, 23, 0.92);
+            stroke-width: 2.5px;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+            pointer-events: none;
+            font-weight: 700;
+        }
+
+        @keyframes targetPulse {
+            0%, 100% { filter: drop-shadow(0 0 4px rgba(251, 191, 36, 0.4)); }
+            50% { filter: drop-shadow(0 0 14px rgba(251, 191, 36, 0.95)) brightness(1.2); }
+        }
+
+        @keyframes fortifyPulse {
+            0%, 100% { filter: drop-shadow(0 0 4px rgba(56, 189, 248, 0.4)); }
+            50% { filter: drop-shadow(0 0 12px rgba(56, 189, 248, 0.95)) brightness(1.15); }
+        }
+
+        /* Attack Laser/Clash Line Animation */
+        .attack-beam {
+            stroke-dasharray: 12 8;
+            animation: beamDash 0.4s linear infinite;
+            pointer-events: none;
+        }
+
+        @keyframes beamDash {
+            from { stroke-dashoffset: 20; }
+            to { stroke-dashoffset: 0; }
+        }
+
+        /* Custom Scrollbar for Battle Log */
+        .tactical-scroll::-webkit-scrollbar {
+            width: 5px;
+        }
+        .tactical-scroll::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.6);
+            border-radius: 4px;
+        }
+        .tactical-scroll::-webkit-scrollbar-thumb {
+            background: rgba(56, 189, 248, 0.4);
+            border-radius: 4px;
+        }
+        .tactical-scroll::-webkit-scrollbar-thumb:hover {
+            background: rgba(56, 189, 248, 0.7);
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- ==================== LOBBY SCREEN ==================== -->
+    <div id="lobby-screen" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/90 backdrop-blur-md">
+        <div class="tactical-panel w-full max-w-lg rounded-2xl p-6 sm:p-8 border border-sky-500/30 relative overflow-hidden">
+            <!-- Decorative radar glow -->
+            <div class="absolute -top-24 -left-24 w-48 h-48 bg-sky-500/15 rounded-full blur-3xl pointer-events-none"></div>
+            <div class="absolute -bottom-24 -right-24 w-48 h-48 bg-emerald-500/15 rounded-full blur-3xl pointer-events-none"></div>
+
+            <!-- Header -->
+            <div class="text-center mb-6">
+                <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-gradient-to-br from-sky-500/20 to-emerald-500/20 border border-sky-400/40 mb-3 shadow-lg shadow-sky-500/20">
+                    <svg class="w-9 h-9 text-sky-400" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 21a9.004 9.004 0 008.716-6.747M12 21a9.004 9.004 0 01-8.716-6.747M12 21c2.485 0 4.5-4.03 4.5-9S14.485 3 12 3m0 18c-2.485 0-4.5-4.03-4.5-9S9.515 3 12 3m0 0a8.997 8.997 0 017.843 4.582M12 3a8.997 8.997 0 00-7.843 4.582m15.686 0A11.953 11.953 0 0112 10.5c-2.998 0-5.74-1.1-7.843-2.918m15.686 0A8.959 8.959 0 0121 12c0 .778-.099 1.533-.284 2.253m0 0A17.919 17.919 0 0112 16.5c-3.162 0-6.133-.815-8.716-2.247m0 0A9.015 9.015 0 013 12c0-1.605.42-3.113 1.157-4.418"/>
+                    </svg>
+                </div>
+                <h1 class="text-3xl sm:text-4xl font-black tracking-tight text-transparent bg-clip-text bg-gradient-to-l from-sky-300 via-white to-emerald-300">
+                    حرب الدول: أوروبا
+                </h1>
+                <p class="text-slate-400 text-sm mt-1">خريطة أوروبا الواقعية • أعلام وعواصم • أونلاين أو ضد الكمبيوتر</p>
+            </div>
+
+            <!-- Nickname Input -->
+            <div class="mb-5">
+                <label class="block text-xs font-bold text-sky-300 mb-1.5 uppercase tracking-wider">اسم القائد</label>
+                <input id="player-name-input" type="text" maxlength="16" placeholder="مثال: القائد خالد" 
+                    class="w-full px-4 py-3 rounded-xl bg-slate-900/90 border border-slate-700 text-white placeholder-slate-500 focus:outline-none focus:border-sky-400 focus:ring-2 focus:ring-sky-400/20 transition font-semibold text-center sm:text-right">
+            </div>
+
+            <!-- Error Message Box -->
+            <div id="lobby-error" class="hidden mb-4 px-4 py-2.5 rounded-xl bg-rose-500/20 border border-rose-500/50 text-rose-200 text-sm font-semibold text-center"></div>
+
+            <!-- Action Buttons -->
+            <div class="space-y-3">
+                <!-- Solo vs AI -->
+                <button id="btn-play-ai" class="w-full py-3.5 px-5 rounded-xl bg-gradient-to-l from-emerald-600 to-teal-500 hover:from-emerald-500 hover:to-teal-400 text-white font-extrabold text-base shadow-lg shadow-emerald-900/40 transition transform active:scale-[0.98] flex items-center justify-center gap-2 cursor-pointer">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+                    <span>لعب فوري ضد الكمبيوتر</span>
+                </button>
+
+                <div class="flex items-center gap-3 py-1">
+                    <div class="h-px bg-slate-700/80 flex-1"></div>
+                    <span class="text-xs text-slate-400 font-bold">أو اللعب أونلاين مع الأصدقاء</span>
+                    <div class="h-px bg-slate-700/80 flex-1"></div>
+                </div>
+
+                <!-- Create Online Room -->
+                <button id="btn-create-room" class="w-full py-3 px-5 rounded-xl bg-gradient-to-l from-sky-600 to-blue-600 hover:from-sky-500 hover:to-blue-500 text-white font-bold text-sm shadow-lg shadow-sky-900/40 transition transform active:scale-[0.98] flex items-center justify-center gap-2 cursor-pointer">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+                    <span>إنشاء غرفة أونلاين جديدة</span>
+                </button>
+
+                <!-- Join Online Room -->
+                <div class="flex gap-2">
+                    <input id="join-code-input" type="text" maxlength="4" placeholder="رمز الغرفة (4 أحرف)" 
+                        class="flex-1 px-4 py-3 rounded-xl bg-slate-900/90 border border-slate-700 text-white placeholder-slate-500 uppercase tracking-widest text-center font-extrabold focus:outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-400/20">
+                    <button id="btn-join-room" class="px-6 py-3 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-bold text-sm transition transform active:scale-[0.98] cursor-pointer whitespace-nowrap">
+                        دخول الغرفة
+                    </button>
+                </div>
+
+                <!-- How to Play Toggle Button -->
+                <button id="btn-toggle-guide" type="button" class="w-full py-2.5 px-4 rounded-xl bg-slate-900/80 hover:bg-slate-800 border border-slate-700/80 text-sky-300 font-bold text-xs transition flex items-center justify-center gap-2 cursor-pointer">
+                    <span>📖 شرح اللعبة والقواعد التكتيكية</span>
+                    <span id="guide-arrow">▼</span>
+                </button>
+
+                <!-- Collapsible Game Guide Panel -->
+                <div id="lobby-guide-panel" class="hidden rounded-xl bg-slate-900/90 border border-sky-500/30 p-3.5 text-right text-xs text-slate-300 space-y-2 max-h-52 overflow-y-auto tactical-scroll">
+                    <div class="font-extrabold text-sky-300">🎯 الهدف:</div>
+                    <p class="leading-relaxed">احتل جميع الدول الأوروبية (35 دولة) لتحقيق الانتصار الكامل.</p>
+                    <div class="font-extrabold text-emerald-300">🔄 مراحل الدور:</div>
+                    <ul class="list-disc pr-4 space-y-1 leading-relaxed">
+                        <li><strong class="text-white">التعزيز:</strong> انشر جنودك الإضافيين على دولك.</li>
+                        <li><strong class="text-white">الهجوم:</strong> اختر دولة تملك جنديين أو أكثر ثم اضغط على دولة مجاورة للعدو.</li>
+                        <li><strong class="text-white">النقل:</strong> انقل قواتك بين دولتين متجاورتين لتعزيز الحدود.</li>
+                    </ul>
+                    <div class="font-extrabold text-amber-300">⚙️ الترقيات التكتيكية (باستخدام نقاط التعزيز):</div>
+                    <ul class="list-disc pr-4 space-y-1 leading-relaxed">
+                        <li><strong class="text-emerald-300">💰 اقتصاد (2):</strong> يزيد دخل التعزيزات في الأدوار القادمة.</li>
+                        <li><strong class="text-sky-300">🛡️ دفاع (2):</strong> يرفع قوة الصمود عند الدفاع عن الدولة.</li>
+                        <li><strong class="text-purple-300">⚡ قوى الجنود (3):</strong> يقوّي هجوم الكتائب من هذه الدولة.</li>
+                    </ul>
+                    <div class="font-extrabold text-sky-200">🌐 الأونلاين:</div>
+                    <p class="leading-relaxed">أنشئ غرفة وشارك الرمز المكون من 4 أحرف مع أصدقائك، أو ابدأ فوراً ضد الكمبيوتر.</p>
+                </div>
+            </div>
+
+            <!-- Connection Status Badge -->
+            <div class="mt-5 flex items-center justify-center gap-2 text-xs text-slate-400">
+                <span id="firebase-status-dot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+                <span id="firebase-status-text">جاري تجهيز الاتصال...</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== WAITING ROOM OVERLAY (ONLINE) ==================== -->
+    <div id="waiting-room" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/90 backdrop-blur-md">
+        <div class="tactical-panel w-full max-w-md rounded-2xl p-6 border border-sky-500/30 text-center">
+            <h2 class="text-xl font-extrabold text-white mb-1">غرفة الانتظار التكتيكية</h2>
+            <p class="text-xs text-slate-400 mb-4">شارك الرمز التالي مع أصدقائك للانضمام للمعركة</p>
+
+            <!-- Room Code Box -->
+            <div class="flex items-center justify-center gap-2 bg-slate-900/90 border border-sky-500/40 rounded-xl p-3 mb-5">
+                <span id="waiting-room-code" class="text-3xl font-black tracking-[0.25em] text-sky-300">----</span>
+                <button id="btn-copy-waiting-code" class="p-2 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 transition cursor-pointer" title="نسخ الرمز">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+                </button>
+            </div>
+
+            <!-- Players List -->
+            <div id="waiting-players-list" class="space-y-2 mb-6 text-right">
+                <!-- Populated dynamically -->
+            </div>
+
+            <div class="flex flex-col gap-2">
+                <button id="btn-start-online-game" class="hidden w-full py-3 rounded-xl bg-gradient-to-l from-emerald-600 to-teal-500 hover:from-emerald-500 hover:to-teal-400 text-white font-extrabold transition cursor-pointer">
+                    بدء الحرب الآن
+                </button>
+                <p id="waiting-host-msg" class="text-xs text-slate-400">بانتظار منشئ الغرفة لبدء المعركة...</p>
+                <button id="btn-leave-waiting" class="mt-2 py-2 text-xs text-rose-400 hover:text-rose-300 font-bold cursor-pointer">
+                    مغادرة الغرفة
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== MAIN GAME UI ==================== -->
+    <div id="game-ui" class="hidden flex-1 flex flex-col max-h-screen overflow-hidden">
+        
+        <!-- Top Tactical HUD Bar -->
+        <header class="tactical-panel border-x-0 border-t-0 px-3 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-2 z-30">
+            <!-- Left: Logo & Room Code -->
+            <div class="flex items-center gap-3">
+                <div class="flex items-center gap-2">
+                    <div class="w-8 h-8 rounded-lg bg-sky-500/20 border border-sky-400/40 flex items-center justify-center">
+                        <span class="text-base">⚔️</span>
+                    </div>
+                    <h1 class="font-black text-base sm:text-lg text-white leading-none">حرب الدول</h1>
+                </div>
+
+                <div id="hud-room-badge" class="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-700 text-xs">
+                    <span class="text-slate-400">الغرفة:</span>
+                    <span id="hud-room-code" class="font-black text-sky-400 tracking-wider">SOLO</span>
+                    <button id="btn-copy-hud-code" class="hidden text-slate-400 hover:text-white cursor-pointer" title="نسخ الرمز">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Center: Active Turn & Phase Indicator -->
+            <div class="flex items-center gap-2 sm:gap-3 bg-slate-900/90 border border-slate-700/80 px-3 py-1.5 rounded-xl">
+                <div class="flex items-center gap-2">
+                    <span id="hud-turn-dot" class="w-3 h-3 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]"></span>
+                    <span id="hud-turn-name" class="text-xs sm:text-sm font-extrabold text-white">دورك</span>
+                </div>
+                <div class="h-4 w-px bg-slate-700"></div>
+                <div class="flex items-center gap-1 text-[11px] sm:text-xs font-bold">
+                    <span id="phase-badge-reinforce" class="px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">تعزيز</span>
+                    <span class="text-slate-600">›</span>
+                    <span id="phase-badge-attack" class="px-2 py-0.5 rounded-md text-slate-500">هجوم</span>
+                    <span class="text-slate-600">›</span>
+                    <span id="phase-badge-fortify" class="px-2 py-0.5 rounded-md text-slate-500">نقل</span>
+                </div>
+            </div>
+
+            <!-- Right: Sound & Menu Controls -->
+            <div class="flex items-center gap-2">
+                <button id="btn-sound-toggle" class="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600/60 text-sky-300 transition cursor-pointer" title="تشغيل/كتم الصوت">
+                    <svg id="icon-sound-on" class="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/></svg>
+                    <svg id="icon-sound-off" class="hidden w-4 h-4 sm:w-5 sm:h-5 text-rose-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/><path stroke-linecap="round" stroke-linejoin="round" d="M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2"/></svg>
+                </button>
+                <button id="btn-back-lobby" class="px-2.5 py-2 rounded-lg bg-slate-800 hover:bg-rose-900/60 border border-slate-600/60 hover:border-rose-500/50 text-xs font-bold text-slate-300 hover:text-rose-200 transition cursor-pointer">
+                    خروج
+                </button>
+            </div>
+        </header>
+
+        <!-- Main Workspace: Map + Side Panel -->
+        <main class="flex-1 flex flex-col lg:flex-row overflow-hidden relative">
+            
+            <!-- Interactive Tactical SVG Map Area -->
+            <div id="map-viewport" class="map-viewport flex-1 relative flex items-center justify-center overflow-hidden">
+                <!-- Zoom & Pan Floating Controls -->
+                <div class="absolute top-3 right-3 z-30 flex flex-col gap-1.5">
+                    <button id="btn-zoom-in" class="w-9 h-9 rounded-xl tactical-panel hover:bg-slate-800 text-sky-300 font-black text-lg flex items-center justify-center cursor-pointer transition active:scale-90" title="تكبير">+</button>
+                    <button id="btn-zoom-out" class="w-9 h-9 rounded-xl tactical-panel hover:bg-slate-800 text-sky-300 font-black text-lg flex items-center justify-center cursor-pointer transition active:scale-90" title="تصغير">−</button>
+                    <button id="btn-zoom-reset" class="w-9 h-9 rounded-xl tactical-panel hover:bg-slate-800 text-amber-300 font-bold text-xs flex items-center justify-center cursor-pointer transition active:scale-90" title="إعادة الضبط">⟲</button>
+                </div>
+
+                <!-- Map Legend Hint -->
+                <div class="hidden sm:flex absolute top-3 left-3 z-30 items-center gap-3 px-3 py-1.5 rounded-xl tactical-panel text-[11px] font-bold text-slate-300 pointer-events-none">
+                    <span class="flex items-center gap-1"><span class="text-amber-400">★</span> عاصمة</span>
+                    <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-white inline-block"></span> مدينة مهمة</span>
+                    <span class="text-slate-500">| اسحب للتحريك • مرر للتكبير</span>
+                </div>
+
+                <!-- Map SVG Container -->
+                <svg id="tactical-map" viewBox="0 0 1100 720" class="w-full h-full select-none">
+                    <defs>
+                        <radialGradient id="seaGlow" cx="50%" cy="55%" r="60%">
+                            <stop offset="0%" stop-color="#11345c" stop-opacity="0.45"/>
+                            <stop offset="100%" stop-color="#040d1a" stop-opacity="0"/>
+                        </radialGradient>
+                        <filter id="landShadow" x="-10%" y="-10%" width="125%" height="125%">
+                            <feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#020617" flood-opacity="0.75"/>
+                        </filter>
+                    </defs>
+                    <g id="map-pan-zoom-layer">
+                        <rect x="-200" y="-200" width="1500" height="1120" fill="url(#seaGlow)" />
+                        <g id="map-grid"></g>
+                        <g id="map-seas"></g>
+                        <g id="map-territories" filter="url(#landShadow)"></g>
+                        <g id="map-connections"></g>
+                        <g id="map-cities"></g>
+                        <g id="map-badges"></g>
+                        <g id="map-effects"></g>
+                    </g>
+                </svg>
+
+                <!-- Floating Toast Notification (No alert() used!) -->
+                <div id="game-toast" class="hidden absolute top-4 left-1/2 -translate-x-1/2 px-5 py-2.5 rounded-xl bg-slate-900/95 border border-sky-400/50 text-sky-200 font-bold text-sm shadow-2xl z-40 pointer-events-none transition-opacity duration-300">
+                </div>
+
+                <!-- Battle Result Popover -->
+                <div id="battle-popover" class="hidden absolute bottom-20 left-1/2 -translate-x-1/2 tactical-panel border-amber-500/50 rounded-2xl px-5 py-3 z-40 flex items-center gap-4 shadow-2xl">
+                    <div class="text-center">
+                        <div class="text-[10px] text-slate-400 font-bold">المهاجم</div>
+                        <div id="battle-atk-roll" class="text-xl font-black text-emerald-400">🎲 -</div>
+                    </div>
+                    <div class="text-amber-400 font-black text-lg">VS</div>
+                    <div class="text-center">
+                        <div class="text-[10px] text-slate-400 font-bold">المدافع</div>
+                        <div id="battle-def-roll" class="text-xl font-black text-rose-400">🎲 -</div>
+                    </div>
+                    <div id="battle-outcome-text" class="text-xs font-extrabold text-amber-300 pr-2 border-r border-slate-700"></div>
+                </div>
+            </div>
+
+            <!-- Tactical Side Panel (Players, Action Bar, Battle Log) -->
+            <aside class="w-full lg:w-80 tactical-panel border-y-0 border-l-0 flex flex-col max-h-[34vh] lg:max-h-full z-20">
+                
+                <!-- Players Scoreboard -->
+                <div class="p-3 border-b border-slate-700/70">
+                    <div class="flex items-center justify-between mb-2">
+                        <h3 class="text-xs font-extrabold text-sky-300 uppercase tracking-wider">القادة في الميدان</h3>
+                        <span id="hud-reinforce-pill" class="hidden px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-500/50 text-emerald-300 text-[11px] font-black">
+                            +<span id="hud-reinforce-count">0</span> تعزيز
+                        </span>
+                    </div>
+                    <div id="players-scoreboard" class="grid grid-cols-2 lg:grid-cols-1 gap-1.5">
+                        <!-- Populated dynamically -->
+                    </div>
+                </div>
+
+                <!-- Live Battle Log -->
+                <div class="flex-1 flex flex-col min-h-0 p-3">
+                    <h3 class="text-xs font-extrabold text-slate-400 mb-2 flex items-center gap-1.5">
+                        <span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
+                        <span>سجل المعارك المباشر</span>
+                    </h3>
+                    <div id="battle-log" class="flex-1 overflow-y-auto tactical-scroll space-y-1.5 pl-1 text-xs">
+                        <div class="text-slate-500 text-center py-2">بانتظار بدء العمليات العسكرية...</div>
+                    </div>
+                </div>
+            </aside>
+        </main>
+
+        <!-- Bottom Action Command Bar -->
+        <footer class="tactical-panel border-x-0 border-b-0 px-3 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-2 z-30">
+            <div id="instruction-text" class="text-xs sm:text-sm font-bold text-sky-200 flex items-center gap-2">
+                <span class="inline-block w-2 h-2 rounded-full bg-sky-400 animate-ping"></span>
+                <span>اختر إحدى دولك لنشر قوات التعزيز.</span>
+            </div>
+
+            <!-- Tactical Upgrades Command Strip (Economy, Defense, Troop Power) -->
+            <div id="upgrade-bar" class="flex flex-wrap items-center gap-1.5">
+                <button id="btn-upg-econ" class="px-2.5 py-1.5 rounded-xl bg-emerald-900/60 hover:bg-emerald-800/80 border border-emerald-400/40 text-emerald-200 font-bold text-xs transition cursor-pointer" title="ترقية الاقتصاد (+1 تعزيز لكل دور)">
+                    💰 اقتصاد (2)
+                </button>
+                <button id="btn-upg-def" class="px-2.5 py-1.5 rounded-xl bg-sky-900/60 hover:bg-sky-800/80 border border-sky-400/40 text-sky-200 font-bold text-xs transition cursor-pointer" title="بناء دفاع (+1 قوة دفاع)">
+                    🛡️ دفاع (2)
+                </button>
+                <button id="btn-upg-pwr" class="px-2.5 py-1.5 rounded-xl bg-purple-900/60 hover:bg-purple-800/80 border border-purple-400/40 text-purple-200 font-bold text-xs transition cursor-pointer" title="تطوير قوى الجنود (+1 هجوم)">
+                    ⚡ قوى الجنود (3)
+                </button>
+            </div>
+
+            <div class="flex items-center gap-2 mr-auto sm:mr-0">
+                <button id="btn-next-phase" class="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-extrabold text-xs sm:text-sm transition transform active:scale-95 cursor-pointer shadow-lg shadow-sky-900/40">
+                    المرحلة التالية: هجوم
+                </button>
+                <button id="btn-end-turn" class="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-extrabold text-xs sm:text-sm transition transform active:scale-95 cursor-pointer shadow-lg shadow-amber-900/40">
+                    إنهاء الدور
+                </button>
+            </div>
+        </footer>
+    </div>
+
+    <!-- ==================== VICTORY OVERLAY ==================== -->
+    <div id="victory-overlay" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/90 backdrop-blur-md">
+        <div class="tactical-panel w-full max-w-md rounded-2xl p-8 border border-amber-400/50 text-center shadow-[0_0_50px_rgba(251,191,36,0.25)]">
+            <div class="text-6xl mb-3">🏆</div>
+            <h2 id="victory-title" class="text-3xl font-black text-amber-300 mb-2">انتصار ساحق!</h2>
+            <p id="victory-subtitle" class="text-slate-300 text-sm mb-6">تمت السيطرة الكاملة على خريطة العالم.</p>
+            <button id="btn-new-game" class="w-full py-3.5 rounded-xl bg-gradient-to-l from-emerald-600 to-teal-500 hover:from-emerald-500 hover:to-teal-400 text-white font-black text-base shadow-lg transition cursor-pointer">
+                لعبة جديدة
+            </button>
+        </div>
+    </div>
+
+    <!-- ==================== GAME LOGIC & FIREBASE ==================== -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, getDoc, onSnapshot, updateDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // ============================================================
+        // 1. EUROPE MAP DATA (26 Realistic Countries, Flags & Cities)
+        // ============================================================
+        const SEA_LABELS = [
+            { text: 'المحيط الأطلسي', x: 95, y: 310, size: 20, rotate: -70 },
+            { text: 'بحر الشمال', x: 345, y: 260, size: 14, rotate: 0 },
+            { text: 'بحر البلطيق', x: 585, y: 225, size: 13, rotate: -35 },
+            { text: 'البحر الأبيض المتوسط', x: 450, y: 635, size: 19, rotate: 0 },
+            { text: 'البحر الأسود', x: 875, y: 505, size: 14, rotate: 0 }
+        ];
+
+        const REGIONS = [
+            { id: 'west', name: 'غرب أوروبا', bonus: 3 },
+            { id: 'north', name: 'شمال أوروبا', bonus: 2 },
+            { id: 'central', name: 'وسط أوروبا', bonus: 3 },
+            { id: 'south', name: 'جنوب أوروبا', bonus: 2 },
+            { id: 'east', name: 'شرق أوروبا', bonus: 3 }
+        ];
+
+        const MAP_NODES = [
+            { id: 'pt', name: 'البرتغال', flag: '🇵🇹', region: 'west', cx: 118, cy: 525, path: 'M105,472 L134,475 L136,515 L128,555 L118,572 L100,568 L98,530 L105,472 Z', adj: ['es'], cities: [{ name: 'لشبونة', x: 108, y: 538, cap: true }] },
+            { id: 'es', name: 'إسبانيا', flag: '🇪🇸', region: 'west', cx: 195, cy: 520, path: 'M134,475 L175,465 L230,468 L262,482 L275,500 L255,525 L238,560 L195,582 L152,580 L128,555 L136,515 Z', adj: ['pt', 'fr'], cities: [{ name: 'مدريد', x: 195, y: 518, cap: true }, { name: 'برشلونة', x: 256, y: 498, cap: false }] },
+            { id: 'fr', name: 'فرنسا', flag: '🇫🇷', region: 'west', cx: 300, cy: 420, path: 'M240,375 L285,350 L330,348 L368,365 L378,395 L372,425 L360,455 L340,475 L302,482 L262,482 L235,455 L242,418 L218,392 Z', adj: ['es', 'uk', 'be', 'de', 'ch', 'it'], cities: [{ name: 'باريس', x: 302, y: 382, cap: true }, { name: 'مرسيليا', x: 335, y: 468, cap: false }] },
+            { id: 'ie', name: 'أيرلندا', flag: '🇮🇪', region: 'west', cx: 185, cy: 292, path: 'M162,272 L196,262 L208,288 L198,322 L170,328 L158,302 Z', adj: ['uk'], cities: [{ name: 'دبلن', x: 196, y: 296, cap: true }] },
+            { id: 'uk', name: 'المملكة المتحدة', flag: '🇬🇧', region: 'west', cx: 255, cy: 280, path: 'M235,212 L262,202 L278,225 L270,255 L285,295 L292,325 L265,335 L235,342 L222,325 L232,295 L224,265 L238,238 Z', adj: ['ie', 'fr', 'nl', 'no'], cities: [{ name: 'لندن', x: 274, y: 320, cap: true }, { name: 'مانشستر', x: 250, y: 280, cap: false }] },
+            { id: 'be', name: 'بلجيكا', flag: '🇧🇪', region: 'west', cx: 356, cy: 344, path: 'M330,348 L345,328 L372,326 L380,348 L368,365 Z', adj: ['fr', 'nl', 'de'], cities: [{ name: 'بروكسل', x: 356, y: 342, cap: true }] },
+            { id: 'nl', name: 'هولندا', flag: '🇳🇱', region: 'west', cx: 376, cy: 304, path: 'M345,328 L358,292 L386,282 L400,302 L386,326 L372,326 Z', adj: ['be', 'de', 'uk'], cities: [{ name: 'أمستردام', x: 372, y: 298, cap: true }] },
+            { id: 'dk', name: 'الدنمارك', flag: '🇩🇰', region: 'north', cx: 452, cy: 245, path: 'M430,222 L456,216 L466,245 L476,258 L462,272 L434,270 L430,248 Z', adj: ['de', 'se', 'no'], cities: [{ name: 'كوبنهاغن', x: 472, y: 256, cap: true }] },
+            { id: 'no', name: 'النرويج', flag: '🇳🇴', region: 'north', cx: 465, cy: 135, path: 'M420,185 L428,132 L455,82 L505,48 L565,42 L585,62 L552,80 L505,98 L475,140 L465,188 L442,205 Z', adj: ['se', 'fi', 'dk', 'uk'], cities: [{ name: 'أوسلو', x: 468, y: 175, cap: true }] },
+            { id: 'se', name: 'السويد', flag: '🇸🇪', region: 'north', cx: 525, cy: 145, path: 'M475,140 L505,98 L552,80 L562,115 L548,162 L538,212 L512,232 L485,222 L478,195 L465,188 Z', adj: ['no', 'fi', 'dk'], cities: [{ name: 'ستوكهولم', x: 540, y: 172, cap: true }] },
+            { id: 'fi', name: 'فنلندا', flag: '🇫🇮', region: 'north', cx: 618, cy: 120, path: 'M565,42 L615,48 L645,88 L665,132 L645,172 L595,175 L575,145 L562,115 L552,80 Z', adj: ['no', 'se', 'by'], cities: [{ name: 'هلسنكي', x: 612, y: 170, cap: true }] },
+            { id: 'de', name: 'ألمانيا', flag: '🇩🇪', region: 'central', cx: 438, cy: 335, path: 'M386,282 L434,270 L478,278 L502,292 L505,332 L488,365 L498,388 L455,398 L405,392 L378,395 L368,365 L380,348 L386,326 Z', adj: ['nl', 'be', 'fr', 'ch', 'at', 'cz', 'pl', 'dk'], cities: [{ name: 'برلين', x: 478, y: 312, cap: true }, { name: 'ميونخ', x: 452, y: 382, cap: false }] },
+            { id: 'ch', name: 'سويسرا', flag: '🇨🇭', region: 'central', cx: 405, cy: 418, path: 'M378,395 L405,392 L438,398 L434,426 L392,432 L372,425 Z', adj: ['fr', 'de', 'at', 'it'], cities: [{ name: 'زيورخ', x: 414, y: 405, cap: true }] },
+            { id: 'at', name: 'النمسا', flag: '🇦🇹', region: 'central', cx: 492, cy: 415, path: 'M438,398 L455,398 L498,388 L540,392 L548,415 L522,432 L462,432 L434,426 Z', adj: ['de', 'ch', 'it', 'cz', 'hu', 'hr'], cities: [{ name: 'فيينا', x: 525, y: 402, cap: true }] },
+            { id: 'cz', name: 'التشيك', flag: '🇨🇿', region: 'central', cx: 528, cy: 365, path: 'M488,365 L505,338 L552,342 L568,368 L540,392 L498,388 Z', adj: ['de', 'pl', 'at', 'hu'], cities: [{ name: 'براغ', x: 522, y: 362, cap: true }] },
+            { id: 'pl', name: 'بولندا', flag: '🇵🇱', region: 'central', cx: 590, cy: 315, path: 'M502,292 L555,275 L615,278 L648,298 L652,342 L615,365 L568,368 L552,342 L505,332 Z', adj: ['de', 'cz', 'by', 'ua'], cities: [{ name: 'وارسو', x: 602, y: 315, cap: true }] },
+            { id: 'hu', name: 'المجر', flag: '🇭🇺', region: 'central', cx: 582, cy: 422, path: 'M540,392 L568,368 L615,365 L638,398 L628,432 L585,442 L548,432 L548,415 Z', adj: ['at', 'cz', 'hr', 'rs', 'ro', 'ua'], cities: [{ name: 'بودابست', x: 588, y: 416, cap: true }] },
+            { id: 'it', name: 'إيطاليا', flag: '🇮🇹', region: 'south', cx: 455, cy: 505, path: 'M372,425 L392,432 L434,426 L462,432 L475,450 L452,468 L485,512 L525,548 L512,568 L492,555 L468,522 L432,482 L395,465 L360,455 Z', adj: ['fr', 'ch', 'at', 'hr'], cities: [{ name: 'روما', x: 452, y: 508, cap: true }, { name: 'ميلانو', x: 418, y: 452, cap: false }] },
+            { id: 'hr', name: 'كرواتيا', flag: '🇭🇷', region: 'south', cx: 545, cy: 465, path: 'M522,432 L548,432 L585,442 L582,465 L548,488 L518,468 L510,445 Z', adj: ['at', 'it', 'hu', 'rs'], cities: [{ name: 'زغرب', x: 542, y: 452, cap: true }] },
+            { id: 'rs', name: 'صربيا', flag: '🇷🇸', region: 'south', cx: 610, cy: 482, path: 'M585,442 L628,432 L642,465 L645,505 L610,518 L582,498 L582,465 Z', adj: ['hu', 'hr', 'ro', 'bg', 'gr'], cities: [{ name: 'بلغراد', x: 612, y: 472, cap: true }] },
+            { id: 'bg', name: 'بلغاريا', flag: '🇧🇬', region: 'south', cx: 688, cy: 495, path: 'M642,465 L698,462 L742,475 L745,512 L692,522 L645,505 Z', adj: ['rs', 'ro', 'gr', 'tr'], cities: [{ name: 'صوفيا', x: 668, y: 492, cap: true }] },
+            { id: 'gr', name: 'اليونان', flag: '🇬🇷', region: 'south', cx: 655, cy: 568, path: 'M610,518 L645,505 L692,522 L698,538 L668,552 L678,588 L648,602 L625,578 L618,545 Z', adj: ['rs', 'bg', 'tr'], cities: [{ name: 'أثينا', x: 662, y: 580, cap: true }] },
+            { id: 'by', name: 'بيلاروسيا', flag: '🇧🇾', region: 'east', cx: 695, cy: 278, path: 'M615,245 L678,225 L735,235 L752,278 L725,315 L652,320 L648,298 L615,278 Z', adj: ['fi', 'pl', 'ua'], cities: [{ name: 'مينسك', x: 692, y: 272, cap: true }] },
+            { id: 'ua', name: 'أوكرانيا', flag: '🇺🇦', region: 'east', cx: 745, cy: 368, path: 'M652,320 L725,315 L752,278 L815,295 L858,348 L835,405 L785,432 L725,435 L685,402 L638,398 L615,365 L652,342 Z', adj: ['pl', 'by', 'hu', 'ro'], cities: [{ name: 'كييف', x: 745, y: 342, cap: true }] },
+            { id: 'ro', name: 'رومانيا', flag: '🇷🇴', region: 'east', cx: 688, cy: 432, path: 'M638,398 L685,402 L725,435 L742,455 L742,475 L698,462 L642,465 L628,432 Z', adj: ['hu', 'ua', 'rs', 'bg'], cities: [{ name: 'بوخارست', x: 702, y: 452, cap: true }] },
+            { id: 'tr', name: 'تركيا', flag: '🇹🇷', region: 'east', cx: 838, cy: 562, path: 'M698,538 L745,512 L795,522 L875,528 L948,535 L958,588 L885,602 L795,595 L728,572 L698,555 Z', adj: ['bg', 'gr'], cities: [{ name: 'إسطنبول', x: 748, y: 528, cap: true }] },
+
+            // === دول إضافية (35 دولة في أوروبا) ===
+            { id: 'is', name: 'إيسلندا', flag: '🇮🇸', region: 'north', cx: 112, cy: 115, path: 'M78,105 L112,90 L146,102 L140,128 L104,136 L80,122 Z', adj: ['no', 'uk'], cities: [{ name: 'ريكيافيك', x: 108, y: 118, cap: true }] },
+            { id: 'ee', name: 'إستونيا', flag: '🇪🇪', region: 'north', cx: 658, cy: 192, path: 'M638,182 L678,180 L682,202 L642,206 Z', adj: ['fi', 'lv'], cities: [{ name: 'تالين', x: 660, y: 195, cap: true }] },
+            { id: 'lv', name: 'لاتفيا', flag: '🇱🇻', region: 'east', cx: 662, cy: 218, path: 'M638,206 L686,204 L692,228 L642,232 Z', adj: ['ee', 'lt', 'by'], cities: [{ name: 'ريغا', x: 665, y: 221, cap: true }] },
+            { id: 'lt', name: 'ليتوانيا', flag: '🇱🇹', region: 'east', cx: 652, cy: 245, path: 'M628,234 L678,230 L682,254 L634,260 Z', adj: ['lv', 'pl', 'by'], cities: [{ name: 'فيلنيوس', x: 662, y: 248, cap: true }] },
+            { id: 'sk', name: 'سلوفاكيا', flag: '🇸🇰', region: 'central', cx: 595, cy: 382, path: 'M562,368 L628,364 L636,386 L585,394 Z', adj: ['cz', 'pl', 'hu', 'ua'], cities: [{ name: 'براتيسلافا', x: 578, y: 386, cap: true }] },
+            { id: 'si', name: 'سلوفينيا', flag: '🇸🇮', region: 'south', cx: 518, cy: 438, path: 'M495,428 L532,426 L538,446 L502,450 Z', adj: ['at', 'it', 'hr'], cities: [{ name: 'ليوبليانا', x: 518, y: 441, cap: true }] },
+            { id: 'ba', name: 'البوسنة', flag: '🇧🇦', region: 'south', cx: 575, cy: 486, path: 'M552,472 L592,472 L596,502 L556,504 Z', adj: ['hr', 'rs'], cities: [{ name: 'سراييفو', x: 576, y: 492, cap: true }] },
+            { id: 'al', name: 'ألبانيا', flag: '🇦🇱', region: 'south', cx: 604, cy: 536, path: 'M592,516 L618,518 L616,554 L594,552 Z', adj: ['rs', 'gr'], cities: [{ name: 'تيرانا', x: 605, y: 538, cap: true }] },
+            { id: 'md', name: 'مولدوفا', flag: '🇲🇩', region: 'east', cx: 734, cy: 416, path: 'M718,398 L746,400 L748,434 L722,434 Z', adj: ['ua', 'ro'], cities: [{ name: 'كيشيناو', x: 734, y: 420, cap: true }] }
+        ];
+
+        const PLAYER_COLORS = [
+            { name: 'الأخضر التكتيكي', hex: '#10b981', dark: '#065f46', light: '#6ee7b7' },
+            { name: 'الأحمر القرمزي', hex: '#f43f5e', dark: '#9f1239', light: '#fda4af' },
+            { name: 'الكهرماني', hex: '#f59e0b', dark: '#92400e', light: '#fcd34d' },
+            { name: 'السماوي', hex: '#0ea5e9', dark: '#075985', light: '#7dd3fc' }
+        ];
+
+        // ============================================================
+        // 2. STATE & GLOBALS
+        // ============================================================
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'war-of-nations-eu';
+        let app = null, auth = null, db = null, fbReady = false;
+        let myPlayerId = 'player-' + Math.random().toString(36).slice(2, 9);
+        let myPlayerName = 'القائد';
+        let isOnlineMode = false;
+        let currentRoomCode = null;
+        let roomUnsubscribe = null;
+        let gameState = null;
+        let selectedTerritoryId = null;
+        let fortifyUsed = false;
+        let soundEnabled = true;
+        let audioCtx = null;
+
+        // ============================================================
+        // 3. SOUND EFFECTS & HELPERS
+        // ============================================================
+        function getNodeById(id) { return MAP_NODES.find(n => n.id === id); }
+        function getPlayerById(id) { return gameState?.players.find(p => p.id === id); }
+
+        function playTone(type) {
+            if (!soundEnabled) return;
+            try {
+                if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                if (audioCtx.state === 'suspended') audioCtx.resume();
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                const now = audioCtx.currentTime;
+                if (type === 'click') {
+                    osc.frequency.setValueAtTime(520, now);
+                    gain.gain.setValueAtTime(0.08, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+                    osc.start(now); osc.stop(now + 0.08);
+                } else if (type === 'deploy') {
+                    osc.frequency.setValueAtTime(320, now);
+                    osc.frequency.exponentialRampToValueAtTime(560, now + 0.12);
+                    gain.gain.setValueAtTime(0.1, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+                    osc.start(now); osc.stop(now + 0.14);
+                } else if (type === 'attack') {
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(180, now);
+                    osc.frequency.exponentialRampToValueAtTime(60, now + 0.18);
+                    gain.gain.setValueAtTime(0.12, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+                    osc.start(now); osc.stop(now + 0.2);
+                } else if (type === 'capture') {
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(392, now);
+                    osc.frequency.setValueAtTime(523, now + 0.08);
+                    osc.frequency.setValueAtTime(659, now + 0.16);
+                    gain.gain.setValueAtTime(0.12, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+                    osc.start(now); osc.stop(now + 0.35);
+                } else if (type === 'victory') {
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(523, now);
+                    osc.frequency.setValueAtTime(659, now + 0.12);
+                    osc.frequency.setValueAtTime(784, now + 0.24);
+                    osc.frequency.setValueAtTime(1046, now + 0.36);
+                    gain.gain.setValueAtTime(0.14, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.65);
+                    osc.start(now); osc.stop(now + 0.65);
+                }
+            } catch (e) { /* Ignore audio errors */ }
+        }
+
+        function showToast(msg, isError = false) {
+            const toast = document.getElementById('game-toast');
+            if (!toast) return;
+            toast.textContent = msg;
+            toast.className = `absolute top-4 left-1/2 -translate-x-1/2 px-5 py-2.5 rounded-xl font-bold text-sm shadow-2xl z-40 pointer-events-none transition-opacity duration-300 ${
+                isError ? 'bg-rose-950/95 border border-rose-500/60 text-rose-200' : 'bg-slate-900/95 border border-sky-400/50 text-sky-200'
+            }`;
+            toast.classList.remove('hidden');
+            clearTimeout(toast._timer);
+            toast._timer = setTimeout(() => toast.classList.add('hidden'), 2400);
+        }
+
+        function showLobbyError(msg) {
+            const el = document.getElementById('lobby-error');
+            if (!el) return;
+            el.textContent = msg;
+            el.classList.remove('hidden');
+            clearTimeout(el._timer);
+            el._timer = setTimeout(() => el.classList.add('hidden'), 4000);
+        }
+
+        function copyTextFallback(text) {
+            try {
+                const ta = document.createElement('textarea');
+                ta.value = text;
+                ta.style.position = 'fixed';
+                ta.style.opacity = '0';
+                document.body.appendChild(ta);
+                ta.select();
+                document.execCommand('copy');
+                document.body.removeChild(ta);
+                showToast('تم نسخ رمز الغرفة: ' + text);
+            } catch (e) {
+                showToast('الرمز: ' + text);
+            }
+        }
+
+        function calculateReinforcements(playerId) {
+            const owned = MAP_NODES.filter(n => gameState.territories[n.id]?.owner === playerId);
+            let bonus = Math.max(3, Math.floor(owned.length / 3));
+            REGIONS.forEach(reg => {
+                const regNodes = MAP_NODES.filter(n => n.region === reg.id);
+                if (regNodes.length > 0 && regNodes.every(n => gameState.territories[n.id]?.owner === playerId)) {
+                    bonus += reg.bonus;
+                }
+            });
+            // Economy upgrades add passive reinforcement income
+            owned.forEach(n => {
+                const econLv = gameState.territories[n.id]?.economy || 1;
+                if (econLv > 1) bonus += (econLv - 1);
+            });
+            return bonus;
+        }
+
+        function createInitialGameState(players, hostId) {
+            const shuffled = [...MAP_NODES].sort(() => Math.random() - 0.5);
+            const territories = {};
+            shuffled.forEach((node, idx) => {
+                const owner = players[idx % players.length];
+                territories[node.id] = { owner: owner.id, troops: 3, economy: 1, defense: 0, troopPower: 1 };
+            });
+            const state = {
+                status: 'playing',
+                hostId,
+                players,
+                turnIndex: 0,
+                phase: 'reinforce',
+                reinforcements: 4,
+                territories,
+                logs: [`⚔️ بدأت الحرب على أوروبا (35 دولة)! دور القائد ${players[0].name}`],
+                winner: null,
+                lastAttack: null
+            };
+            gameState = state;
+            state.reinforcements = calculateReinforcements(players[0].id);
+            return state;
+        }
+
+        async function syncGameState(state) {
+            gameState = state;
+            renderGame();
+            if (isOnlineMode && fbReady && db && currentRoomCode) {
+                try {
+                    const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', currentRoomCode);
+                    await updateDoc(roomRef, { gameState: state });
+                } catch (e) {
+                    console.error('Sync error:', e);
+                }
+            }
+        }
+
+        function startLocalAIGame() {
+            const nameInput = document.getElementById('player-name-input').value.trim();
+            myPlayerName = nameInput || 'القائد خالد';
+            isOnlineMode = false;
+            currentRoomCode = 'SOLO';
+            selectedTerritoryId = null;
+            fortifyUsed = false;
+
+            const players = [
+                { id: myPlayerId, name: myPlayerName, colorIdx: 0, isAI: false },
+                { id: 'ai-1', name: 'الكمبيوتر (أحمر)', colorIdx: 1, isAI: true },
+                { id: 'ai-2', name: 'الكمبيوتر (أصفر)', colorIdx: 2, isAI: true }
+            ];
+
+            createInitialGameState(players, myPlayerId);
+            document.getElementById('hud-room-code').textContent = 'SOLO';
+            document.getElementById('btn-copy-hud-code').classList.add('hidden');
+            document.getElementById('lobby-screen').classList.add('hidden');
+            document.getElementById('waiting-room').classList.add('hidden');
+            document.getElementById('victory-overlay').classList.add('hidden');
+            document.getElementById('game-ui').classList.remove('hidden');
+
+            buildStaticMapLayers();
+            renderGame();
+            playTone('deploy');
+        }
+
+        // ============================================================
+        // 4. FIREBASE INIT (Graceful Fallback)
+        // ============================================================
+        async function initFirebase() {
+            const dot = document.getElementById('firebase-status-dot');
+            const text = document.getElementById('firebase-status-text');
+            try {
+                if (typeof __firebase_config === 'undefined' || !__firebase_config) {
+                    if (dot) dot.className = 'w-2 h-2 rounded-full bg-amber-400';
+                    if (text) text.textContent = 'وضع اللعب الفردي جاهز (الأونلاين غير متصل)';
+                    return;
+                }
+                const firebaseConfig = JSON.parse(__firebase_config);
+                app = initializeApp(firebaseConfig);
+                auth = getAuth(app);
+                db = getFirestore(app);
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(auth);
+                }
+                if (auth.currentUser?.uid) myPlayerId = auth.currentUser.uid;
+                fbReady = true;
+                if (dot) dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+                if (text) text.textContent = 'متصل بالخادم الأونلاين ✅';
+            } catch (e) {
+                console.warn('Firebase init fallback:', e);
+                fbReady = false;
+                if (dot) dot.className = 'w-2 h-2 rounded-full bg-amber-400';
+                if (text) text.textContent = 'وضع اللعب الفردي جاهز (الأونلاين غير متاح)';
+            }
+        }
+
+        function generateRoomCode() {
+            const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+            let code = '';
+            for (let i = 0; i < 4; i++) code += chars[Math.floor(Math.random() * chars.length)];
+            return code;
+        }
+
+        function subscribeToRoom(roomCode) {
+            if (roomUnsubscribe) roomUnsubscribe();
+            const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', roomCode);
+            roomUnsubscribe = onSnapshot(roomRef, (snap) => {
+                if (!snap.exists()) return;
+                const data = snap.data();
+                if (data.status === 'waiting') {
+                    renderWaitingRoom(data);
+                } else if (data.status === 'playing' && data.gameState) {
+                    gameState = data.gameState;
+                    document.getElementById('lobby-screen').classList.add('hidden');
+                    document.getElementById('waiting-room').classList.add('hidden');
+                    document.getElementById('game-ui').classList.remove('hidden');
+                    document.getElementById('hud-room-code').textContent = roomCode;
+                    document.getElementById('btn-copy-hud-code').classList.remove('hidden');
+                    buildStaticMapLayers();
+                    renderGame();
+                }
+            }, (err) => {
+                console.error('Room snapshot error:', err);
+                showLobbyError('حدث خطأ في الاتصال بالغرفة.');
+            });
+        }
+
+        function renderWaitingRoom(roomData) {
+            document.getElementById('lobby-screen').classList.add('hidden');
+            document.getElementById('waiting-room').classList.remove('hidden');
+            document.getElementById('waiting-room-code').textContent = currentRoomCode;
+
+            const list = document.getElementById('waiting-players-list');
+            list.innerHTML = (roomData.players || []).map(p => {
+                const c = PLAYER_COLORS[p.colorIdx % PLAYER_COLORS.length];
+                return `<div class="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-900/80 border border-slate-700">
+                    <div class="flex items-center gap-2">
+                        <span class="w-3 h-3 rounded-full" style="background:${c.hex}"></span>
+                        <span class="font-bold text-sm text-white">${p.name}</span>
+                    </div>
+                    <span class="text-xs text-slate-400">${p.id === roomData.hostId ? 'المضيف 👑' : 'لاعب'}</span>
+                </div>`;
+            }).join('');
+
+            const isHost = roomData.hostId === myPlayerId;
+            document.getElementById('btn-start-online-game').classList.toggle('hidden', !isHost);
+            document.getElementById('waiting-host-msg').classList.toggle('hidden', isHost);
+        }
+
+        // ============================================================
+        // 5. SVG MAP RENDERING & ZOOM/PAN
+        // ============================================================
+        let mapTransform = { x: 0, y: 0, scale: 1 };
+        let isDraggingMap = false;
+        let dragStart = { x: 0, y: 0 };
+
+        function applyMapTransform() {
+            const layer = document.getElementById('map-pan-zoom-layer');
+            if (layer) {
+                layer.setAttribute('transform', `translate(${mapTransform.x}, ${mapTransform.y}) scale(${mapTransform.scale})`);
+            }
+        }
+
+        function initZoomPanControls() {
+            const viewport = document.getElementById('map-viewport');
+            if (!viewport || viewport.dataset.zoomBound) return;
+            viewport.dataset.zoomBound = '1';
+
+            document.getElementById('btn-zoom-in')?.addEventListener('click', () => {
+                mapTransform.scale = Math.min(2.8, +(mapTransform.scale * 1.25).toFixed(2));
+                applyMapTransform();
+            });
+            document.getElementById('btn-zoom-out')?.addEventListener('click', () => {
+                mapTransform.scale = Math.max(0.75, +(mapTransform.scale / 1.25).toFixed(2));
+                applyMapTransform();
+            });
+            document.getElementById('btn-zoom-reset')?.addEventListener('click', () => {
+                mapTransform = { x: 0, y: 0, scale: 1 };
+                applyMapTransform();
+            });
+
+            viewport.addEventListener('wheel', (e) => {
+                e.preventDefault();
+                const factor = e.deltaY < 0 ? 1.12 : 0.89;
+                mapTransform.scale = Math.max(0.75, Math.min(2.8, mapTransform.scale * factor));
+                applyMapTransform();
+            }, { passive: false });
+
+            const startDrag = (clientX, clientY) => {
+                isDraggingMap = true;
+                dragStart = { x: clientX - mapTransform.x, y: clientY - mapTransform.y };
+            };
+            const moveDrag = (clientX, clientY) => {
+                if (!isDraggingMap) return;
+                mapTransform.x = clientX - dragStart.x;
+                mapTransform.y = clientY - dragStart.y;
+                applyMapTransform();
+            };
+            const endDrag = () => { isDraggingMap = false; };
+
+            viewport.addEventListener('mousedown', (e) => {
+                if (e.target.closest('.country-group') || e.target.closest('button')) return;
+                startDrag(e.clientX, e.clientY);
+            });
+            window.addEventListener('mousemove', (e) => moveDrag(e.clientX, e.clientY));
+            window.addEventListener('mouseup', endDrag);
+
+            viewport.addEventListener('touchstart', (e) => {
+                if (e.touches.length === 1 && !e.target.closest('.country-group') && !e.target.closest('button')) {
+                    startDrag(e.touches[0].clientX, e.touches[0].clientY);
+                }
+            }, { passive: true });
+            viewport.addEventListener('touchmove', (e) => {
+                if (e.touches.length === 1 && isDraggingMap) {
+                    moveDrag(e.touches[0].clientX, e.touches[0].clientY);
+                }
+            }, { passive: true });
+            viewport.addEventListener('touchend', endDrag);
+        }
+
+        function buildStaticMapLayers() {
+            const gridG = document.getElementById('map-grid');
+            const seasG = document.getElementById('map-seas');
+            const connsG = document.getElementById('map-connections');
+            const citiesG = document.getElementById('map-cities');
+            if (gridG) gridG.innerHTML = '';
+            seasG.innerHTML = '';
+            connsG.innerHTML = '';
+            citiesG.innerHTML = '';
+
+            // Tactical latitude/longitude grid lines
+            if (gridG) {
+                for (let x = 100; x <= 1000; x += 150) {
+                    const vLine = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+                    vLine.setAttribute('x1', x); vLine.setAttribute('y1', 0);
+                    vLine.setAttribute('x2', x); vLine.setAttribute('y2', 720);
+                    vLine.setAttribute('class', 'grid-line');
+                    gridG.appendChild(vLine);
+                }
+                for (let y = 120; y <= 660; y += 120) {
+                    const hLine = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+                    hLine.setAttribute('x1', 0); hLine.setAttribute('y1', y);
+                    hLine.setAttribute('x2', 1100); hLine.setAttribute('y2', y);
+                    hLine.setAttribute('class', 'grid-line');
+                    gridG.appendChild(hLine);
+                }
+            }
+
+            SEA_LABELS.forEach(s => {
+                const txt = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+                txt.setAttribute('x', s.x);
+                txt.setAttribute('y', s.y);
+                txt.setAttribute('text-anchor', 'middle');
+                txt.setAttribute('font-size', s.size);
+                txt.setAttribute('class', 'sea-label');
+                if (s.rotate) txt.setAttribute('transform', `rotate(${s.rotate}, ${s.x}, ${s.y})`);
+                txt.textContent = s.text;
+                seasG.appendChild(txt);
+            });
+
+            const seaCrossings = [['uk', 'fr'], ['uk', 'nl'], ['uk', 'no'], ['uk', 'ie'], ['dk', 'se'], ['dk', 'no'], ['fi', 'by'], ['it', 'hr'], ['gr', 'tr']];
+            seaCrossings.forEach(([aId, bId]) => {
+                const a = getNodeById(aId);
+                const b = getNodeById(bId);
+                if (!a || !b) return;
+                const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+                line.setAttribute('x1', a.cx);
+                line.setAttribute('y1', a.cy);
+                line.setAttribute('x2', b.cx);
+                line.setAttribute('y2', b.cy);
+                line.setAttribute('stroke', 'rgba(125, 211, 252, 0.3)');
+                line.setAttribute('stroke-width', '1.4');
+                line.setAttribute('stroke-dasharray', '4 4');
+                connsG.appendChild(line);
+            });
+
+            MAP_NODES.forEach(node => {
+                (node.cities || []).forEach(city => {
+                    if (city.cap) {
+                        const star = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+                        star.setAttribute('x', city.x);
+                        star.setAttribute('y', city.y + 4);
+                        star.setAttribute('text-anchor', 'middle');
+                        star.setAttribute('fill', '#fbbf24');
+                        star.setAttribute('font-size', '11');
+                        star.setAttribute('pointer-events', 'none');
+                        star.textContent = '★';
+                        citiesG.appendChild(star);
+                    } else {
+                        const dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+                        dot.setAttribute('cx', city.x);
+                        dot.setAttribute('cy', city.y);
+                        dot.setAttribute('r', '2.5');
+                        dot.setAttribute('fill', '#ffffff');
+                        dot.setAttribute('stroke', '#0f172a');
+                        dot.setAttribute('stroke-width', '1');
+                        dot.setAttribute('pointer-events', 'none');
+                        citiesG.appendChild(dot);
+                    }
+
+                    const label = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+                    label.setAttribute('x', city.x);
+                    label.setAttribute('y', city.y + 13);
+                    label.setAttribute('text-anchor', 'middle');
+                    label.setAttribute('fill', city.cap ? '#fde68a' : '#e2e8f0');
+                    label.setAttribute('font-size', city.cap ? '8.5' : '7.5');
+                    label.setAttribute('class', 'city-label');
+                    label.textContent = city.name;
+                    citiesG.appendChild(label);
+                });
+            });
+
+            initZoomPanControls();
+        }
+
+        function triggerAttackBeam(fromId, toId) {
+            const from = getNodeById(fromId);
+            const to = getNodeById(toId);
+            if (!from || !to) return;
+            const g = document.getElementById('map-effects');
+            const beam = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+            beam.setAttribute('x1', from.cx);
+            beam.setAttribute('y1', from.cy);
+            beam.setAttribute('x2', to.cx);
+            beam.setAttribute('y2', to.cy);
+            beam.setAttribute('stroke', '#fbbf24');
+            beam.setAttribute('stroke-width', '5');
+            beam.setAttribute('stroke-linecap', 'round');
+            beam.classList.add('attack-beam');
+            g.appendChild(beam);
+            setTimeout(() => beam.remove(), 650);
+        }
+
+        function renderGame() {
+            if (!gameState) return;
+            const currentPlayer = gameState.players[gameState.turnIndex];
+            const isMyTurn = currentPlayer && currentPlayer.id === myPlayerId && !currentPlayer.isAI;
+
+            const nodesG = document.getElementById('map-territories');
+            const badgesG = document.getElementById('map-badges');
+            nodesG.innerHTML = '';
+            badgesG.innerHTML = '';
+
+            const selectedNode = selectedTerritoryId ? getNodeById(selectedTerritoryId) : null;
+
+            MAP_NODES.forEach(node => {
+                const tState = gameState.territories[node.id];
+                const owner = getPlayerById(tState.owner);
+                const color = owner ? PLAYER_COLORS[owner.colorIdx % PLAYER_COLORS.length] : PLAYER_COLORS[0];
+
+                const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+                g.classList.add('country-group');
+
+                if (selectedTerritoryId === node.id) {
+                    g.classList.add('selected');
+                } else if (isMyTurn && selectedNode && gameState.phase === 'attack') {
+                    if (selectedNode.adj.includes(node.id) && tState.owner !== myPlayerId) {
+                        g.classList.add('valid-target');
+                    }
+                } else if (isMyTurn && selectedNode && gameState.phase === 'fortify') {
+                    if (selectedNode.adj.includes(node.id) && tState.owner === myPlayerId) {
+                        g.classList.add('valid-fortify');
+                    }
+                }
+
+                const poly = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+                poly.setAttribute('d', node.path);
+                poly.setAttribute('fill', color.dark);
+                poly.setAttribute('fill-opacity', '0.88');
+                poly.classList.add('country-poly');
+                g.appendChild(poly);
+
+                g.addEventListener('click', () => onTerritoryClick(node.id));
+                nodesG.appendChild(g);
+
+                const b = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+                b.setAttribute('pointer-events', 'none');
+
+                const pill = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+                pill.setAttribute('x', node.cx - 24);
+                pill.setAttribute('y', node.cy - 22);
+                pill.setAttribute('width', '48');
+                pill.setAttribute('height', '20');
+                pill.setAttribute('rx', '10');
+                pill.setAttribute('fill', 'rgba(2, 6, 23, 0.85)');
+                pill.setAttribute('stroke', color.hex);
+                pill.setAttribute('stroke-width', '1.8');
+                b.appendChild(pill);
+
+                const flagTxt = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+                flagTxt.setAttribute('x', node.cx - 10);
+                flagTxt.setAttribute('y', node.cy - 8);
+                flagTxt.setAttribute('text-anchor', 'middle');
+                flagTxt.setAttribute('font-size', '12');
+                flagTxt.textContent = node.flag;
+                b.appendChild(flagTxt);
+
+                const countTxt = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+                countTxt.setAttribute('x', node.cx + 10);
+                countTxt.setAttribute('y', node.cy - 8);
+                countTxt.setAttribute('text-anchor', 'middle');
+                countTxt.setAttribute('fill', '#ffffff');
+                countTxt.setAttribute('font-size', '11.5');
+                countTxt.setAttribute('font-weight', '900');
+                countTxt.textContent = tState.troops;
+                b.appendChild(countTxt);
+
+                // Compact Economy / Defense / Power pips below pill
+                const econLv = tState.economy || 1;
+                const defLv = tState.defense || 0;
+                const pwrLv = tState.troopPower || 1;
+                if (econLv > 1 || defLv > 0 || pwrLv > 1) {
+                    const statsTxt = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+                    statsTxt.setAttribute('x', node.cx);
+                    statsTxt.setAttribute('y', node.cy + 10);
+                    statsTxt.setAttribute('text-anchor', 'middle');
+                    statsTxt.setAttribute('fill', '#bae6fd');
+                    statsTxt.setAttribute('font-size', '8.5');
+                    statsTxt.setAttribute('font-weight', '800');
+                    statsTxt.textContent = `${econLv > 1 ? '💰' + econLv : ''} ${defLv > 0 ? '🛡️' + defLv : ''} ${pwrLv > 1 ? '⚡' + pwrLv : ''}`.trim();
+                    b.appendChild(statsTxt);
+                }
+
+                badgesG.appendChild(b);
+            });
+
+            const c = PLAYER_COLORS[currentPlayer.colorIdx % PLAYER_COLORS.length];
+            document.getElementById('hud-turn-dot').style.background = c.hex;
+            document.getElementById('hud-turn-dot').style.boxShadow = `0 0 10px ${c.hex}`;
+            document.getElementById('hud-turn-name').textContent = isMyTurn ? 'دورك الآن' : `دور ${currentPlayer.name}`;
+
+            const phases = ['reinforce', 'attack', 'fortify'];
+            phases.forEach(p => {
+                const el = document.getElementById(`phase-badge-${p}`);
+                if (gameState.phase === p) {
+                    el.className = 'px-2 py-0.5 rounded-md bg-sky-500/25 text-sky-300 border border-sky-400/50 font-extrabold';
+                } else {
+                    el.className = 'px-2 py-0.5 rounded-md text-slate-500';
+                }
+            });
+
+            const rPill = document.getElementById('hud-reinforce-pill');
+            if (isMyTurn && gameState.phase === 'reinforce' && gameState.reinforcements > 0) {
+                rPill.classList.remove('hidden');
+                document.getElementById('hud-reinforce-count').textContent = gameState.reinforcements;
+            } else {
+                rPill.classList.add('hidden');
+            }
+
+            const board = document.getElementById('players-scoreboard');
+            board.innerHTML = gameState.players.map(p => {
+                const pColor = PLAYER_COLORS[p.colorIdx % PLAYER_COLORS.length];
+                let tCount = 0, troops = 0;
+                Object.values(gameState.territories).forEach(t => {
+                    if (t.owner === p.id) { tCount++; troops += t.troops; }
+                });
+                const active = currentPlayer.id === p.id;
+                return `
+                    <div class="flex items-center justify-between px-2.5 py-2 rounded-xl border transition ${
+                        active ? 'bg-slate-800/90 border-sky-400/60 shadow-md' : 'bg-slate-900/60 border-slate-800'
+                    } ${tCount === 0 ? 'opacity-40 grayscale' : ''}">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <span class="w-3 h-3 rounded-full flex-shrink-0" style="background:${pColor.hex}"></span>
+                            <span class="font-bold text-xs text-white truncate">${p.name} ${p.id === myPlayerId ? '(أنت)' : ''}</span>
+                        </div>
+                        <div class="flex items-center gap-2 text-[11px] font-extrabold text-slate-300 flex-shrink-0">
+                            <span title="عدد الدول">🗺️ ${tCount}</span>
+                            <span title="إجمالي الجنود">🪖 ${troops}</span>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            const logEl = document.getElementById('battle-log');
+            logEl.innerHTML = (gameState.logs || []).map(line =>
+                `<div class="px-2.5 py-1.5 rounded-lg bg-slate-900/70 border border-slate-800 text-slate-300 leading-relaxed">${line}</div>`
+            ).join('');
+
+            const inst = document.getElementById('instruction-text');
+            const nextBtn = document.getElementById('btn-next-phase');
+            const endBtn = document.getElementById('btn-end-turn');
+
+            if (!isMyTurn) {
+                inst.innerHTML = `<span class="text-slate-400">⏳ بانتظار حركة القائد ${currentPlayer.name}...</span>`;
+                nextBtn.disabled = true; endBtn.disabled = true;
+                nextBtn.classList.add('opacity-40', 'pointer-events-none');
+                endBtn.classList.add('opacity-40', 'pointer-events-none');
+            } else {
+                nextBtn.disabled = false; endBtn.disabled = false;
+                nextBtn.classList.remove('opacity-40', 'pointer-events-none');
+                endBtn.classList.remove('opacity-40', 'pointer-events-none');
+
+                if (gameState.phase === 'reinforce') {
+                    inst.innerHTML = `<span>🛡️ مرحلة التعزيز: اضغط على إحدى دولك لنشر (${gameState.reinforcements}) جنود.</span>`;
+                    nextBtn.textContent = 'المرحلة التالية: هجوم';
+                    nextBtn.classList.remove('hidden');
+                } else if (gameState.phase === 'attack') {
+                    inst.innerHTML = `<span>⚔️ مرحلة الهجوم: اختر دولة تملك أكثر من جندي ثم هاجم دولة مجاورة.</span>`;
+                    nextBtn.textContent = 'المرحلة التالية: نقل';
+                    nextBtn.classList.remove('hidden');
+                } else {
+                    inst.innerHTML = `<span>🚚 مرحلة النقل: انقل قواتك بين دولتين متجاورتين أو أنهِ الدور.</span>`;
+                    nextBtn.classList.add('hidden');
+                }
+            }
+
+            if (gameState.winner) {
+                const winnerObj = getPlayerById(gameState.winner);
+                document.getElementById('victory-title').textContent = gameState.winner === myPlayerId ? 'انتصار ساحق! 🏆' : `فاز القائد ${winnerObj?.name || ''}`;
+                document.getElementById('victory-subtitle').textContent = 'تمت السيطرة الكاملة على جميع دول الخريطة.';
+                document.getElementById('victory-overlay').classList.remove('hidden');
+                playTone('victory');
+            }
+        }
+
+        // ============================================================
+        // 6. PLAYER INTERACTIONS (Reinforce / Attack / Fortify)
+        // ============================================================
+        async function onTerritoryClick(nodeId) {
+            if (!gameState || gameState.status !== 'playing') return;
+            const currentPlayer = gameState.players[gameState.turnIndex];
+            if (currentPlayer.id !== myPlayerId) {
+                showToast('ليس دورك الآن!', true);
+                return;
+            }
+
+            const tState = gameState.territories[nodeId];
+            const node = getNodeById(nodeId);
+
+            if (gameState.phase === 'reinforce') {
+                if (tState.owner !== myPlayerId) {
+                    showToast('يجب اختيار دولة تابعة لك لنشر التعزيزات.', true);
+                    return;
+                }
+                if (gameState.reinforcements <= 0) {
+                    gameState.phase = 'attack';
+                    renderGame();
+                    return;
+                }
+                tState.troops += 1;
+                gameState.reinforcements -= 1;
+                playTone('deploy');
+
+                if (gameState.reinforcements === 0) {
+                    gameState.phase = 'attack';
+                    showToast('تم نشر جميع التعزيزات! بدأت مرحلة الهجوم ⚔️');
+                }
+                await syncGameState(gameState);
+                return;
+            }
+
+            if (gameState.phase === 'attack') {
+                if (!selectedTerritoryId) {
+                    if (tState.owner === myPlayerId && tState.troops > 1) {
+                        selectedTerritoryId = nodeId;
+                        playTone('click');
+                        renderGame();
+                    } else if (tState.owner === myPlayerId) {
+                        showToast('تحتاج الدولة إلى جنديين على الأقل لشن هجوم.', true);
+                    }
+                    return;
+                }
+
+                if (selectedTerritoryId === nodeId) {
+                    selectedTerritoryId = null;
+                    renderGame();
+                    return;
+                }
+
+                const fromNode = getNodeById(selectedTerritoryId);
+
+                if (tState.owner === myPlayerId) {
+                    if (tState.troops > 1) {
+                        selectedTerritoryId = nodeId;
+                        playTone('click');
+                        renderGame();
+                    }
+                    return;
+                }
+
+                if (!fromNode.adj.includes(nodeId)) {
+                    showToast('هذه الدولة غير مجاورة لنقطة الانطلاق!', true);
+                    return;
+                }
+
+                await executeAttack(selectedTerritoryId, nodeId);
+                return;
+            }
+
+            if (gameState.phase === 'fortify') {
+                if (fortifyUsed) {
+                    showToast('قمت بعملية نقل واحدة بالفعل في هذا الدور.', true);
+                    return;
+                }
+                if (!selectedTerritoryId) {
+                    if (tState.owner === myPlayerId && tState.troops > 1) {
+                        selectedTerritoryId = nodeId;
+                        playTone('click');
+                        renderGame();
+                    }
+                    return;
+                }
+                if (selectedTerritoryId === nodeId) {
+                    selectedTerritoryId = null;
+                    renderGame();
+                    return;
+                }
+                const fromNode = getNodeById(selectedTerritoryId);
+                const fromState = gameState.territories[selectedTerritoryId];
+                if (tState.owner === myPlayerId && fromNode.adj.includes(nodeId) && fromState.troops > 1) {
+                    const moveAmount = Math.max(1, Math.floor((fromState.troops - 1) / 2));
+                    fromState.troops -= moveAmount;
+                    tState.troops += moveAmount;
+                    fortifyUsed = true;
+                    selectedTerritoryId = null;
+                    playTone('deploy');
+                    addLog(`🚚 نقل ${currentPlayer.name} (${moveAmount}) جنود من ${fromNode.name} إلى ${node.name}`);
+                    await syncGameState(gameState);
+                } else {
+                    selectedTerritoryId = null;
+                    renderGame();
+                }
+            }
+        }
+
+        function addLog(text) {
+            gameState.logs = [text, ...(gameState.logs || [])].slice(0, 25);
+        }
+
+        function showBattlePopover(atkRoll, defRoll, outcome) {
+            const pop = document.getElementById('battle-popover');
+            document.getElementById('battle-atk-roll').textContent = `🎲 ${atkRoll}`;
+            document.getElementById('battle-def-roll').textContent = `🎲 ${defRoll}`;
+            document.getElementById('battle-outcome-text').textContent = outcome;
+            pop.classList.remove('hidden');
+            setTimeout(() => pop.classList.add('hidden'), 2000);
+        }
+
+        async function executeAttack(fromId, toId) {
+            const fromNode = getNodeById(fromId);
+            const toNode = getNodeById(toId);
+            const fromState = gameState.territories[fromId];
+            const toState = gameState.territories[toId];
+            const attacker = getPlayerById(fromState.owner);
+
+            const powerBonus = (fromState.troopPower || 1) - 1;
+            const defBonus = toState.defense || 0;
+            const atkRoll = Math.floor(Math.random() * 6) + 1 + (fromState.troops > 4 ? 1 : 0) + powerBonus;
+            const defRoll = Math.floor(Math.random() * 6) + 1 + defBonus;
+
+            triggerAttackBeam(fromId, toId);
+            gameState.lastAttack = { from: fromId, to: toId, ts: Date.now() };
+
+            if (atkRoll >= defRoll) {
+                toState.troops -= 1;
+                if (toState.troops <= 0) {
+                    const moveIn = Math.max(1, fromState.troops - 1);
+                    toState.owner = fromState.owner;
+                    toState.troops = moveIn;
+                    toState.defense = Math.max(0, (toState.defense || 0) - 1);
+                    fromState.troops = 1;
+                    selectedTerritoryId = null;
+                    playTone('capture');
+                    addLog(`🔥 احتل ${attacker.name} دولة ${toNode.name} قادماً من ${fromNode.name}!`);
+                    showBattlePopover(atkRoll, defRoll, `تم احتلال ${toNode.name}!`);
+                    checkVictory();
+                } else {
+                    playTone('attack');
+                    addLog(`⚔️ هاجم ${attacker.name} (${fromNode.name}) دولة ${toNode.name} وخسّر المدافع جندياً.`);
+                    showBattlePopover(atkRoll, defRoll, 'خسّر المدافع جندياً');
+                }
+            } else {
+                fromState.troops -= 1;
+                playTone('attack');
+                addLog(`🛡️ صدّت ${toNode.name} هجوم ${attacker.name} من ${fromNode.name}.`);
+                showBattlePopover(atkRoll, defRoll, 'تم صد الهجوم!');
+                if (fromState.troops <= 1) selectedTerritoryId = null;
+            }
+
+            await syncGameState(gameState);
+        }
+
+        async function upgradeSelectedTerritory(statType) {
+            if (!gameState || gameState.status !== 'playing') return;
+            const currentPlayer = gameState.players[gameState.turnIndex];
+            if (currentPlayer.id !== myPlayerId) {
+                showToast('ليس دورك الآن!', true);
+                return;
+            }
+            if (!selectedTerritoryId) {
+                showToast('اختر إحدى دولك أولاً لترقيتها.', true);
+                return;
+            }
+            const tState = gameState.territories[selectedTerritoryId];
+            const node = getNodeById(selectedTerritoryId);
+            if (!tState || tState.owner !== myPlayerId) {
+                showToast('يمكنك ترقية دولك فقط.', true);
+                return;
+            }
+
+            const costs = { economy: 2, defense: 2, troopPower: 3 };
+            const cost = costs[statType];
+            if (gameState.reinforcements < cost) {
+                showToast(`تحتاج إلى ${cost} نقاط تعزيز للترقية.`, true);
+                return;
+            }
+
+            gameState.reinforcements -= cost;
+            if (statType === 'economy') {
+                tState.economy = (tState.economy || 1) + 1;
+                addLog(`💰 رقّى ${currentPlayer.name} اقتصاد ${node.name} إلى المستوى ${tState.economy}`);
+            } else if (statType === 'defense') {
+                tState.defense = (tState.defense || 0) + 1;
+                addLog(`🛡️ بنى ${currentPlayer.name} دفاعاً في ${node.name} (مستوى ${tState.defense})`);
+            } else if (statType === 'troopPower') {
+                tState.troopPower = (tState.troopPower || 1) + 1;
+                addLog(`⚡ طوّر ${currentPlayer.name} قوى جنود ${node.name} إلى المستوى ${tState.troopPower}`);
+            }
+
+            playTone('deploy');
+            await syncGameState(gameState);
+        }
+
+        function checkVictory() {
+            const owners = new Set(Object.values(gameState.territories).map(t => t.owner));
+            if (owners.size === 1) {
+                gameState.winner = [...owners][0];
+                gameState.status = 'finished';
+            }
+        }
+
+        async function endTurn() {
+            if (!gameState || gameState.status !== 'playing') return;
+            selectedTerritoryId = null;
+            fortifyUsed = false;
+
+            let nextIdx = gameState.turnIndex;
+            for (let i = 0; i < gameState.players.length; i++) {
+                nextIdx = (nextIdx + 1) % gameState.players.length;
+                const pId = gameState.players[nextIdx].id;
+                const hasTerritory = Object.values(gameState.territories).some(t => t.owner === pId);
+                if (hasTerritory) break;
+            }
+
+            gameState.turnIndex = nextIdx;
+            gameState.phase = 'reinforce';
+            gameState.reinforcements = calculateReinforcements(gameState.players[nextIdx].id);
+            addLog(`🔄 بدأ دور القائد ${gameState.players[nextIdx].name} (+${gameState.reinforcements} تعزيز)`);
+            await syncGameState(gameState);
+            checkAITurn();
+        }
+
+        // ============================================================
+        // 7. SMART AI BOT TURN
+        // ============================================================
+        function checkAITurn() {
+            if (!gameState || gameState.status !== 'playing') return;
+            const currentPlayer = gameState.players[gameState.turnIndex];
+            if (!currentPlayer.isAI) return;
+            if (isOnlineMode && gameState.hostId !== myPlayerId) return;
+
+            setTimeout(async () => {
+                const myNodes = MAP_NODES.filter(n => gameState.territories[n.id].owner === currentPlayer.id);
+                if (myNodes.length === 0) { await endTurn(); return; }
+
+                const borderNodes = myNodes.filter(n => n.adj.some(a => gameState.territories[a].owner !== currentPlayer.id));
+                const targetPool = borderNodes.length > 0 ? borderNodes : myNodes;
+
+                for (let i = 0; i < gameState.reinforcements; i++) {
+                    const pick = targetPool[Math.floor(Math.random() * targetPool.length)];
+                    gameState.territories[pick.id].troops += 1;
+                }
+                gameState.reinforcements = 0;
+                gameState.phase = 'attack';
+                await syncGameState(gameState);
+
+                let attacks = 0;
+                while (attacks < 3 && gameState.status === 'playing') {
+                    const candidates = MAP_NODES.filter(n =>
+                        gameState.territories[n.id].owner === currentPlayer.id &&
+                        gameState.territories[n.id].troops >= 3
+                    );
+                    let attacked = false;
+                    for (const fromNode of candidates) {
+                        const enemyAdj = fromNode.adj.find(a =>
+                            gameState.territories[a].owner !== currentPlayer.id &&
+                            gameState.territories[a].troops <= gameState.territories[fromNode.id].troops
+                        );
+                        if (enemyAdj) {
+                            await new Promise(r => setTimeout(r, 650));
+                            await executeAttack(fromNode.id, enemyAdj);
+                            attacks++;
+                            attacked = true;
+                            break;
+                        }
+                    }
+                    if (!attacked) break;
+                }
+
+                if (gameState.status === 'playing') {
+                    await new Promise(r => setTimeout(r, 500));
+                    await endTurn();
+                }
+            }, 700);
+        }
+
+        // ============================================================
+        // 8. UI BUTTON LISTENERS
+        // ============================================================
+        function bindAllButtons() {
+            document.getElementById('btn-play-ai')?.addEventListener('click', () => {
+                playTone('click');
+                startLocalAIGame();
+            });
+
+            document.getElementById('btn-create-room')?.addEventListener('click', async () => {
+                playTone('click');
+                if (!fbReady || !db) {
+                    showLobbyError('الأونلاين غير متصل حالياً. يمكنك اللعب فوراً ضد الكمبيوتر!');
+                    return;
+                }
+                const nameInput = document.getElementById('player-name-input').value.trim();
+                myPlayerName = nameInput || 'القائد خالد';
+                currentRoomCode = generateRoomCode();
+                isOnlineMode = true;
+                try {
+                    const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', currentRoomCode);
+                    await setDoc(roomRef, {
+                        status: 'waiting',
+                        hostId: myPlayerId,
+                        players: [{ id: myPlayerId, name: myPlayerName, colorIdx: 0, isAI: false }],
+                        createdAt: Date.now()
+                    });
+                    subscribeToRoom(currentRoomCode);
+                } catch (e) {
+                    showLobbyError('تعذر إنشاء الغرفة. حاول مرة أخرى أو العب ضد الكمبيوتر.');
+                }
+            });
+
+            document.getElementById('btn-join-room')?.addEventListener('click', async () => {
+                playTone('click');
+                if (!fbReady || !db) {
+                    showLobbyError('الأونلاين غير متصل حالياً. يمكنك اللعب فوراً ضد الكمبيوتر!');
+                    return;
+                }
+                const code = document.getElementById('join-code-input').value.trim().toUpperCase();
+                if (code.length !== 4) {
+                    showLobbyError('الرجاء إدخال رمز غرفة مكون من 4 أحرف.');
+                    return;
+                }
+                const nameInput = document.getElementById('player-name-input').value.trim();
+                myPlayerName = nameInput || 'قائد ضيف';
+                try {
+                    const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', code);
+                    const snap = await getDoc(roomRef);
+                    if (!snap.exists()) {
+                        showLobbyError('الغرفة غير موجودة! تأكد من الرمز.');
+                        return;
+                    }
+                    const data = snap.data();
+                    if (data.status !== 'waiting') {
+                        showLobbyError('اللعبة قد بدأت بالفعل في هذه الغرفة.');
+                        return;
+                    }
+                    const players = data.players || [];
+                    if (!players.some(p => p.id === myPlayerId)) {
+                        if (players.length >= 4) {
+                            showLobbyError('الغرفة ممتلئة!');
+                            return;
+                        }
+                        players.push({ id: myPlayerId, name: myPlayerName, colorIdx: players.length, isAI: false });
+                        await updateDoc(roomRef, { players });
+                    }
+                    currentRoomCode = code;
+                    isOnlineMode = true;
+                    subscribeToRoom(code);
+                } catch (e) {
+                    showLobbyError('تعذر الانضمام للغرفة.');
+                }
+            });
+
+            document.getElementById('btn-start-online-game')?.addEventListener('click', async () => {
+                if (!fbReady || !db || !currentRoomCode) return;
+                playTone('click');
+                try {
+                    const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', currentRoomCode);
+                    const snap = await getDoc(roomRef);
+                    const data = snap.data();
+                    const players = [...(data.players || [])];
+                    if (players.length < 2) {
+                        players.push({ id: 'ai-1', name: 'الكمبيوتر (أحمر)', colorIdx: 1, isAI: true });
+                    }
+                    const initialState = createInitialGameState(players, myPlayerId);
+                    await updateDoc(roomRef, { status: 'playing', players, gameState: initialState });
+                } catch (e) {
+                    showToast('تعذر بدء اللعبة أونلاين', true);
+                }
+            });
+
+            document.getElementById('btn-copy-waiting-code')?.addEventListener('click', () => copyTextFallback(currentRoomCode || ''));
+            document.getElementById('btn-copy-hud-code')?.addEventListener('click', () => copyTextFallback(currentRoomCode || ''));
+
+            document.getElementById('btn-next-phase')?.addEventListener('click', async () => {
+                if (!gameState) return;
+                playTone('click');
+                selectedTerritoryId = null;
+                if (gameState.phase === 'reinforce') {
+                    gameState.phase = 'attack';
+                } else if (gameState.phase === 'attack') {
+                    gameState.phase = 'fortify';
+                }
+                await syncGameState(gameState);
+            });
+
+            document.getElementById('btn-end-turn')?.addEventListener('click', async () => {
+                playTone('click');
+                await endTurn();
+            });
+
+            document.getElementById('btn-upg-econ')?.addEventListener('click', () => upgradeSelectedTerritory('economy'));
+            document.getElementById('btn-upg-def')?.addEventListener('click', () => upgradeSelectedTerritory('defense'));
+            document.getElementById('btn-upg-pwr')?.addEventListener('click', () => upgradeSelectedTerritory('troopPower'));
+
+            document.getElementById('btn-sound-toggle')?.addEventListener('click', () => {
+                soundEnabled = !soundEnabled;
+                document.getElementById('icon-sound-on').classList.toggle('hidden', !soundEnabled);
+                document.getElementById('icon-sound-off').classList.toggle('hidden', soundEnabled);
+            });
+
+            document.getElementById('btn-back-lobby')?.addEventListener('click', () => {
+                if (roomUnsubscribe) { roomUnsubscribe(); roomUnsubscribe = null; }
+                document.getElementById('game-ui').classList.add('hidden');
+                document.getElementById('waiting-room').classList.add('hidden');
+                document.getElementById('lobby-screen').classList.remove('hidden');
+            });
+
+            document.getElementById('btn-leave-waiting')?.addEventListener('click', () => {
+                if (roomUnsubscribe) { roomUnsubscribe(); roomUnsubscribe = null; }
+                document.getElementById('waiting-room').classList.add('hidden');
+                document.getElementById('lobby-screen').classList.remove('hidden');
+            });
+
+            document.getElementById('btn-new-game')?.addEventListener('click', () => {
+                document.getElementById('victory-overlay').classList.add('hidden');
+                document.getElementById('game-ui').classList.add('hidden');
+                document.getElementById('lobby-screen').classList.remove('hidden');
+            });
+
+            document.getElementById('btn-toggle-guide')?.addEventListener('click', () => {
+                playTone('click');
+                const panel = document.getElementById('lobby-guide-panel');
+                const arrow = document.getElementById('guide-arrow');
+                if (!panel) return;
+                const isHidden = panel.classList.toggle('hidden');
+                if (arrow) arrow.textContent = isHidden ? '▼' : '▲';
+            });
+        }
+
+        function boot() {
+            bindAllButtons();
+            initFirebase();
+        }
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', boot);
+        } else {
+            boot();
+        }
+    </script>
+</body>
+</html>
